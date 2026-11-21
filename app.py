@@ -264,4 +264,4 @@ st.caption(
     "GlobalStock AI | Experimental educational project | "
     "Not financial advice."
 )
-```
+
