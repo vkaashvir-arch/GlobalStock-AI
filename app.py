@@ -615,9 +615,8 @@ try:
 
 except Exception as e:
 
-    st.error(
-        f"Could not load prediction history: {e}"
-    )
+    st.error("Could not load prediction history")
+    st.exception(e)
     # -----------------------------
 # ACCURACY TRACKER
 # -----------------------------
