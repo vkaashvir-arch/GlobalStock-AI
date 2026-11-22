@@ -15,6 +15,7 @@ st.set_page_config(
 )
 
 st.title("🌍 GlobalStock AI")
+st.success("VERSION 2 - MULTI MARKET DASHBOARD")
 st.subheader("AI-Based NIFTY 50 Prediction Dashboard")
 
 st.info(
