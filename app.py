@@ -149,7 +149,7 @@ history = evaluate_predictions(history)
 history.to_csv(HISTORY_FILE, index=False)
 
     # Prevent duplicate predictions for the same market/date/horizon
-    duplicate = history[
+       duplicate = history[
         (history["Date"].astype(str) == str(date))
         & (history["Market"] == market)
         & (history["Horizon"] == HORIZON)
