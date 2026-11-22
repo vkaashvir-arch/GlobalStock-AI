@@ -576,11 +576,11 @@ st.subheader("📚 Global Prediction Records")
 try:
 
     history = load_history()
-   # Evaluate completed predictions
-history = evaluate_predictions(history)
+   
+    history = evaluate_predictions(history)
 
-# Save updated results
-history.to_csv(HISTORY_FILE, index=False) 
+    
+    history.to_csv(HISTORY_FILE, index=False) 
 
     if history.empty:
 
