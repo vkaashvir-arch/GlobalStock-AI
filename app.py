@@ -265,5 +265,4 @@ st.caption(
     "GlobalStock AI | Experimental educational project | "
     "Not financial advice."
 )
-st.title("🌍 GlobalStock AI")
-st.success("VERSION 2 - MULTI MARKET DASHBOARD")
+
