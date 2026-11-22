@@ -57,8 +57,96 @@ def load_history():
 
 
 def save_prediction(date, market, predicted):
+    def evaluate_predictions(history):
+
+    history = history.copy()
+
+    for index, row in history.iterrows():
+
+        if (
+            str(row["Actual"]).strip() != ""
+            and str(row["Actual"]).lower() != "nan"
+        ):
+            continue
+
+        ticker = (
+            "^NSEI"
+            if row["Market"] == "NIFTY 50"
+            else "^GSPC"
+        )
+
+        try:
+
+            market_data = yf.download(
+                ticker,
+                period="1mo",
+                auto_adjust=True,
+                progress=False
+            )
+
+            if market_data.empty:
+                continue
+
+            if isinstance(
+                market_data.columns,
+                pd.MultiIndex
+            ):
+                market_data.columns = (
+                    market_data.columns.get_level_values(0)
+                )
+
+            market_data = market_data.sort_index()
+
+            prediction_date = pd.Timestamp(row["Date"])
+
+            future_data = market_data[
+                market_data.index.date > prediction_date.date()
+            ]
+
+            if future_data.empty:
+                continue
+
+            previous_data = market_data[
+                market_data.index.date == prediction_date.date()
+            ]
+
+            if previous_data.empty:
+                continue
+
+            previous_close = float(
+                previous_data["Close"].iloc[-1]
+            )
+
+            next_close = float(
+                future_data["Close"].iloc[0]
+            )
+
+            actual = (
+                "UP"
+                if next_close > previous_close
+                else "DOWN"
+            )
+
+            correct = (
+                "Yes"
+                if actual == row["Predicted"]
+                else "No"
+            )
+
+            history.at[index, "Actual"] = actual
+            history.at[index, "Correct"] = correct
+
+        except Exception:
+            continue
+
+    return history
 
     history = load_history()
+    # Evaluate completed predictions
+history = evaluate_predictions(history)
+
+# Save updated results
+history.to_csv(HISTORY_FILE, index=False)
 
     # Prevent duplicate predictions for the same market/date/horizon
     duplicate = history[
@@ -525,6 +613,44 @@ except Exception as e:
     st.error(
         f"Could not load prediction history: {e}"
     )
+    # -----------------------------
+# ACCURACY TRACKER
+# -----------------------------
+st.subheader("🎯 Prediction Accuracy Tracker")
+
+completed = history[
+    history["Correct"].isin(["Yes", "No"])
+]
+
+if not completed.empty:
+
+    correct_count = (
+        completed["Correct"] == "Yes"
+    ).sum()
+
+    total_count = len(completed)
+
+    accuracy_percentage = (
+        correct_count / total_count
+    ) * 100
+
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric("Completed Predictions", total_count)
+
+    col2.metric("Correct Predictions", correct_count)
+
+    col3.metric(
+        "Observed Accuracy",
+        f"{accuracy_percentage:.2f}%"
+    )
+
+else:
+
+    st.info(
+        "Accuracy will appear after recorded predictions "
+        "have completed their next trading session."
+        )
 
 
 # -----------------------------
