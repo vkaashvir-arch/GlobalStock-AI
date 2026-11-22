@@ -142,13 +142,13 @@ def save_prediction(date, market, predicted):
     return history
 
     history = load_history()
-    # Evaluate completed predictions
+    
     history = evaluate_predictions(history)
 
-    # Save updated results
+
     history.to_csv(HISTORY_FILE, index=False)
 
-    # Prevent duplicate predictions for the same market/date/horizon
+    
     duplicate = history[
         (history["Date"].astype(str) == str(date))
         & (history["Market"] == market)
