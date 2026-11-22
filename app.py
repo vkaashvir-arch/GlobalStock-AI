@@ -15,7 +15,7 @@ st.set_page_config(
 )
 
 st.title("🌍 GlobalStock AI")
-st.su pleasebheader("AI-Based NIFTY 50 Prediction Dashboard")
+st.subtitle pleasebheader("AI-Based NIFTY 50 Prediction Dashboard")
 
 st.info(
     "Educational research prototype. Predictions are experimental "
