@@ -59,9 +59,9 @@ def load_history():
 def save_prediction(date, market, predicted):
     def evaluate_predictions(history):
 
-    history = history.copy()
+      history = history.copy()
 
-    for index, row in history.iterrows():
+      for index, row in history.iterrows():
 
         if (
             str(row["Actual"]).strip() != ""
