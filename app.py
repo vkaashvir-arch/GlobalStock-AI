@@ -576,6 +576,11 @@ st.subheader("📚 Global Prediction Records")
 try:
 
     history = load_history()
+   # Evaluate completed predictions
+history = evaluate_predictions(history)
+
+# Save updated results
+history.to_csv(HISTORY_FILE, index=False) 
 
     if history.empty:
 
@@ -612,6 +617,44 @@ except Exception as e:
 
     st.error(
         f"Could not load prediction history: {e}"
+    )
+    # -----------------------------
+# ACCURACY TRACKER
+# -----------------------------
+st.subheader("🎯 Prediction Accuracy Tracker")
+
+completed = history[
+    history["Correct"].isin(["Yes", "No"])
+]
+
+if not completed.empty:
+
+    correct_count = (
+        completed["Correct"] == "Yes"
+    ).sum()
+
+    total_count = len(completed)
+
+    accuracy_percentage = (
+        correct_count / total_count
+    ) * 100
+
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric("Completed Predictions", total_count)
+
+    col2.metric("Correct Predictions", correct_count)
+
+    col3.metric(
+        "Observed Accuracy",
+        f"{accuracy_percentage:.2f}%"
+    )
+
+else:
+
+    st.info(
+        "Accuracy will appear after recorded predictions "
+        "have completed their next trading session."
     )
     # -----------------------------
 # ACCURACY TRACKER
