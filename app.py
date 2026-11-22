@@ -3,6 +3,7 @@ import pandas as pd
 import numpy as np
 import yfinance as yf
 import joblib
+from pathlib import Path
 
 # -----------------------------
 # PAGE SETTINGS
@@ -14,12 +15,79 @@ st.set_page_config(
 )
 
 st.title("🌍 GlobalStock AI")
-st.success("VERSION 3 - MULTI MARKET DASHBOARD")
+st.success("VERSION 4 - PREDICTION HISTORY")
 
 st.info(
     "Educational research prototype. Predictions are experimental "
     "and should not be used alone for financial decisions."
 )
+
+# -----------------------------
+# PREDICTION HISTORY SETTINGS
+# -----------------------------
+HISTORY_FILE = Path("prediction_history.csv")
+
+HISTORY_COLUMNS = [
+    "Date",
+    "Market",
+    "Horizon",
+    "Predicted",
+    "Actual",
+    "Correct"
+]
+
+# This assumes the saved models predict the next trading day.
+# Confirm this matches the target used during model training.
+HORIZON = "1-day"
+
+
+def load_history():
+
+    if HISTORY_FILE.exists():
+
+        history = pd.read_csv(HISTORY_FILE)
+
+        for column in HISTORY_COLUMNS:
+            if column not in history.columns:
+                history[column] = ""
+
+        return history[HISTORY_COLUMNS]
+
+    return pd.DataFrame(columns=HISTORY_COLUMNS)
+
+
+def save_prediction(date, market, predicted):
+
+    history = load_history()
+
+    # Prevent duplicate predictions for the same market/date/horizon
+    duplicate = history[
+        (history["Date"].astype(str) == str(date))
+        & (history["Market"] == market)
+        & (history["Horizon"] == HORIZON)
+    ]
+
+    if not duplicate.empty:
+        return False
+
+    new_record = pd.DataFrame([{
+        "Date": str(date),
+        "Market": market,
+        "Horizon": HORIZON,
+        "Predicted": predicted,
+        "Actual": "",
+        "Correct": ""
+    }])
+
+    history = pd.concat(
+        [history, new_record],
+        ignore_index=True
+    )
+
+    history.to_csv(HISTORY_FILE, index=False)
+
+    return True
+
 
 # -----------------------------
 # MARKET SELECTION
@@ -30,20 +98,26 @@ market = st.sidebar.selectbox(
 )
 
 if market == "NIFTY 50":
+
     ticker = "^NSEI"
     model_file = "nifty_v2_model.pkl"
     features_file = "nifty_v2_features.pkl"
+
     baseline = 50.51
     accuracy = 52.04
 
 else:
+
     ticker = "^GSPC"
     model_file = "sp500_v2_model.pkl"
     features_file = "sp500_v2_features.pkl"
+
     baseline = 51.70
     accuracy = 50.50
 
+
 st.subheader(f"AI-Based {market} Prediction Dashboard")
+
 
 # -----------------------------
 # LOAD MODEL
@@ -71,12 +145,16 @@ def get_data(symbol):
     )
 
     if data.empty:
-        raise ValueError("Market data could not be downloaded.")
+        raise ValueError(
+            "Market data could not be downloaded."
+        )
 
     if isinstance(data.columns, pd.MultiIndex):
         data.columns = data.columns.get_level_values(0)
 
-    data = data[~data.index.duplicated(keep="first")]
+    data = data[
+        ~data.index.duplicated(keep="first")
+    ]
 
     return data.dropna()
 
@@ -88,12 +166,21 @@ def add_features(data):
 
     data = data.copy()
 
-    data["SMA_20"] = data["Close"].rolling(20).mean()
-    data["SMA_50"] = data["Close"].rolling(50).mean()
+    data["SMA_20"] = (
+        data["Close"].rolling(20).mean()
+    )
 
-    data["EMA_20"] = data["Close"].ewm(span=20).mean()
+    data["SMA_50"] = (
+        data["Close"].rolling(50).mean()
+    )
 
-    data["Daily_Return"] = data["Close"].pct_change()
+    data["EMA_20"] = (
+        data["Close"].ewm(span=20).mean()
+    )
+
+    data["Daily_Return"] = (
+        data["Close"].pct_change()
+    )
 
     delta = data["Close"].diff()
 
@@ -105,18 +192,26 @@ def add_features(data):
 
     rs = avg_gain / avg_loss.replace(0, np.nan)
 
-    data["RSI"] = 100 - (100 / (1 + rs))
+    data["RSI"] = (
+        100 - (100 / (1 + rs))
+    )
 
     ema12 = data["Close"].ewm(span=12).mean()
     ema26 = data["Close"].ewm(span=26).mean()
 
     data["MACD"] = ema12 - ema26
 
-    data["Volatility"] = data["Daily_Return"].rolling(20).std()
+    data["Volatility"] = (
+        data["Daily_Return"].rolling(20).std()
+    )
 
-    data["Price_Change"] = data["Close"].pct_change(5)
+    data["Price_Change"] = (
+        data["Close"].pct_change(5)
+    )
 
-    data["Momentum"] = data["Close"].pct_change(10)
+    data["Momentum"] = (
+        data["Close"].pct_change(10)
+    )
 
     data["Price_vs_SMA20"] = (
         data["Close"] / data["SMA_20"] - 1
@@ -130,7 +225,10 @@ def add_features(data):
         data["Close"] / data["EMA_20"] - 1
     )
 
-    return data.replace([np.inf, -np.inf], np.nan)
+    return data.replace(
+        [np.inf, -np.inf],
+        np.nan
+    )
 
 
 # -----------------------------
@@ -147,9 +245,12 @@ try:
 
     data = add_features(data)
 
-    valid_data = data.dropna(subset=features)
+    valid_data = data.dropna(
+        subset=features
+    )
 
     if valid_data.empty:
+
         st.error("Not enough valid data.")
         st.stop()
 
@@ -157,21 +258,35 @@ try:
 
     X = latest[features]
 
-    prediction = int(model.predict(X)[0])
+    prediction = int(
+        model.predict(X)[0]
+    )
 
     probabilities = model.predict_proba(X)[0]
 
-    class_position = list(model.classes_).index(prediction)
+    class_position = list(
+        model.classes_
+    ).index(prediction)
 
-    score = probabilities[class_position] * 100
+    score = (
+        probabilities[class_position] * 100
+    )
+
+    predicted_direction = (
+        "UP" if prediction == 1 else "DOWN"
+    )
+
+    prediction_date = latest.index[0].date()
 
     # -----------------------------
     # STATUS
     # -----------------------------
-    st.success(f"{market} AI model loaded successfully!")
+    st.success(
+        f"{market} AI model loaded successfully!"
+    )
 
     st.caption(
-        f"Latest available data: {latest.index[0].date()}"
+        f"Latest available data: {prediction_date}"
     )
 
     # -----------------------------
@@ -180,18 +295,21 @@ try:
     col1, col2, col3 = st.columns(3)
 
     with col1:
+
         st.metric(
             f"{market} Close",
             f"{latest['Close'].iloc[0]:,.2f}"
         )
 
     with col2:
+
         st.metric(
             "Estimated Direction",
             "UP ↑" if prediction == 1 else "DOWN ↓"
         )
 
     with col3:
+
         st.metric(
             "Model Score",
             f"{score:.1f}%"
@@ -203,9 +321,57 @@ try:
     )
 
     # -----------------------------
+    # RECORD PREDICTION
+    # -----------------------------
+    st.divider()
+
+    st.subheader("📝 Prediction History")
+
+    st.write(
+        f"Market: **{market}**"
+    )
+
+    st.write(
+        f"Prediction date: **{prediction_date}**"
+    )
+
+    st.write(
+        f"Predicted direction: **{predicted_direction}**"
+    )
+
+    st.write(
+        f"Forecast horizon: **{HORIZON}**"
+    )
+
+    if st.button(
+        "💾 Record This Prediction",
+        use_container_width=True
+    ):
+
+        saved = save_prediction(
+            prediction_date,
+            market,
+            predicted_direction
+        )
+
+        if saved:
+
+            st.success(
+                "Prediction successfully saved!"
+            )
+
+        else:
+
+            st.warning(
+                "This prediction has already been recorded."
+            )
+
+    # -----------------------------
     # PRICE CHART
     # -----------------------------
-    st.subheader(f"📊 {market} Price Chart")
+    st.subheader(
+        f"📊 {market} Price Chart"
+    )
 
     chart_data = data[["Close"]].tail(90)
 
@@ -219,18 +385,27 @@ try:
     col1, col2, col3 = st.columns(3)
 
     with col1:
+
         st.metric(
             "RSI",
-            round(float(latest["RSI"].iloc[0]), 2)
+            round(
+                float(latest["RSI"].iloc[0]),
+                2
+            )
         )
 
     with col2:
+
         st.metric(
             "MACD",
-            round(float(latest["MACD"].iloc[0]), 2)
+            round(
+                float(latest["MACD"].iloc[0]),
+                2
+            )
         )
 
     with col3:
+
         st.metric(
             "Momentum",
             f"{float(latest['Momentum'].iloc[0]) * 100:.2f}%"
@@ -261,12 +436,14 @@ try:
     col1, col2 = st.columns(2)
 
     with col1:
+
         st.metric(
             "Walk-forward Accuracy",
             f"{accuracy:.2f}%"
         )
 
     with col2:
+
         st.metric(
             "Baseline Accuracy",
             f"{baseline:.2f}%"
@@ -280,22 +457,82 @@ try:
     # -----------------------------
     # FEATURES
     # -----------------------------
-    with st.expander("View all model input features"):
+    with st.expander(
+        "View all model input features"
+    ):
 
         st.dataframe(
-            X.T.rename(columns={X.index[0]: "Latest Value"})
+            X.T.rename(
+                columns={
+                    X.index[0]: "Latest Value"
+                }
+            )
         )
 
 except Exception as e:
 
-    st.error("The dashboard encountered an error.")
+    st.error(
+        "The dashboard encountered an error."
+    )
 
     st.code(str(e))
 
 
+# -----------------------------
+# COMPLETE PREDICTION HISTORY
+# -----------------------------
+st.divider()
+
+st.subheader("📚 Global Prediction Records")
+
+try:
+
+    history = load_history()
+
+    if history.empty:
+
+        st.info(
+            "No predictions recorded yet. "
+            "Use the Record This Prediction button above."
+        )
+
+    else:
+
+        st.dataframe(
+            history.sort_values(
+                "Date",
+                ascending=False
+            ),
+            use_container_width=True,
+            hide_index=True
+        )
+
+        st.metric(
+            "Total Recorded Predictions",
+            len(history)
+        )
+
+        st.download_button(
+            label="⬇️ Download Prediction History",
+            data=history.to_csv(index=False),
+            file_name="prediction_history.csv",
+            mime="text/csv",
+            use_container_width=True
+        )
+
+except Exception as e:
+
+    st.error(
+        f"Could not load prediction history: {e}"
+    )
+
+
+# -----------------------------
+# FOOTER
+# -----------------------------
 st.divider()
 
 st.caption(
-    "GlobalStock AI | Experimental educational project | "
-    "Not financial advice."
+    "GlobalStock AI | Version 4 | "
+    "Experimental educational project | Not financial advice."
 )
