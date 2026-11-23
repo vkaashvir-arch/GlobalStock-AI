@@ -22,7 +22,7 @@ GITHUB_RELEASE_API = (
   "releases/tags/v5.0-models"
 
 )
-MODEL_ASSET_NAME = "models_v5.zip"
+MODEL_ASSET_NAME = "models_v5.1.zip"
 CACHE_DIR = Path("/tmp/globalstock_ai_v5")
 ZIP_PATH = CACHE_DIR / MODEL_ASSET_NAME
 
