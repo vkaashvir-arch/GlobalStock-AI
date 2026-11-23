@@ -18,8 +18,9 @@ st.info(
 )
 
 GITHUB_RELEASE_API = (
-    "https://api.github.com/repos/vkaashvir-arch/GlobalStock-AI/"
-    "releases/tags/v5.0-models"
+    "https://api.github.com/repos/vkaashvir-arch/GlobalStock-AI-Models/"
+  "releases/tags/v5.0-models"
+
 )
 MODEL_ASSET_NAME = "models_v5.zip"
 CACHE_DIR = Path("/tmp/globalstock_ai_v5")
