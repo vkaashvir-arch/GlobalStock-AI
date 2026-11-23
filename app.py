@@ -1,4 +1,5 @@
 import io
+import json
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -16,12 +17,13 @@ st.info(
     "not calibrated probabilities, investment advice, or tools for real-money trading."
 )
 
-MODEL_URL = (
-    "https://github.com/vkaashvir-arch/GlobalStock-AI/"
-    "releases/download/v5.0-models/models_v5.zip"
+GITHUB_RELEASE_API = (
+    "https://api.github.com/repos/vkaashvir-arch/GlobalStock-AI/"
+    "releases/tags/v5.0-models"
 )
+MODEL_ASSET_NAME = "models_v5.zip"
 CACHE_DIR = Path("/tmp/globalstock_ai_v5")
-ZIP_PATH = CACHE_DIR / "models_v5.zip"
+ZIP_PATH = CACHE_DIR / MODEL_ASSET_NAME
 
 ASSETS = {
     "India": {
@@ -56,16 +58,83 @@ HISTORY_COLS = [
 ]
 
 
-@st.cache_resource(show_spinner="Downloading the V5 model package...")
+@st.cache_resource(show_spinner="Downloading the V5 model package from GitHub...")
 def get_model_zip():
+    """Find and download the ZIP through GitHub's Releases API."""
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    if not ZIP_PATH.exists() or ZIP_PATH.stat().st_size < 1000:
-        req = urllib.request.Request(MODEL_URL, headers={"User-Agent": "GlobalStock-AI"})
-        with urllib.request.urlopen(req, timeout=120) as response:
+
+    if ZIP_PATH.exists() and ZIP_PATH.stat().st_size > 1000:
+        try:
+            with zipfile.ZipFile(ZIP_PATH) as archive:
+                pkl_count = sum(name.lower().endswith(".pkl") for name in archive.namelist())
+                if pkl_count >= 68:
+                    return str(ZIP_PATH)
+        except zipfile.BadZipFile:
+            ZIP_PATH.unlink(missing_ok=True)
+
+    api_request = urllib.request.Request(
+        GITHUB_RELEASE_API,
+        headers={
+            "User-Agent": "GlobalStock-AI-Streamlit",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+        },
+    )
+    try:
+        with urllib.request.urlopen(api_request, timeout=30) as response:
+            release = json.loads(response.read().decode("utf-8"))
+    except Exception as exc:
+        raise RuntimeError(
+            "Could not read GitHub release metadata. Check that the repository "
+            "is public and release tag 'v5.0-models' exists. GitHub response: "
+            + str(exc)
+        ) from exc
+
+    assets = release.get("assets", [])
+    asset = next(
+        (item for item in assets if item.get("name") == MODEL_ASSET_NAME),
+        None,
+    )
+    if asset is None:
+        available = ", ".join(item.get("name", "(unnamed)") for item in assets)
+        raise FileNotFoundError(
+            f"Release found, but '{MODEL_ASSET_NAME}' was not listed. "
+            f"GitHub assets: {available or 'none'}."
+        )
+
+    download_url = asset.get("browser_download_url")
+    if not download_url:
+        raise RuntimeError("GitHub did not provide a download URL for the ZIP asset.")
+
+    download_request = urllib.request.Request(
+        download_url,
+        headers={"User-Agent": "GlobalStock-AI-Streamlit"},
+    )
+    try:
+        with urllib.request.urlopen(download_request, timeout=120) as response:
             content = response.read()
-        if not content.startswith(b"PK"):
-            raise ValueError("The release did not return a ZIP file. Check the GitHub asset.")
-        ZIP_PATH.write_bytes(content)
+    except Exception as exc:
+        raise RuntimeError(
+            "GitHub found the release asset, but downloading it failed: " + str(exc)
+        ) from exc
+
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as archive:
+            bad_member = archive.testzip()
+            pkl_count = sum(name.lower().endswith(".pkl") for name in archive.namelist())
+            if bad_member is not None:
+                raise ValueError(f"ZIP integrity check failed at: {bad_member}")
+            if pkl_count < 68:
+                raise ValueError(f"Expected at least 68 model files; found {pkl_count}.")
+    except zipfile.BadZipFile as exc:
+        raise ValueError(
+            "GitHub returned a file that is not a valid ZIP archive. "
+            "Check the release asset."
+        ) from exc
+
+    temp_path = ZIP_PATH.with_suffix(".download")
+    temp_path.write_bytes(content)
+    temp_path.replace(ZIP_PATH)
     return str(ZIP_PATH)
 
 
