@@ -1,4 +1,4 @@
-import streamlit as st
+mport streamlit as st
 import pandas as pd
 import numpy as np
 import plotly.express as px
@@ -321,7 +321,7 @@ elif page == "⚡ Volume Scanner":
 
 elif page == "🤖 AI Prediction":
 
-    from model import train_and_evaluate
+    from model import train_and_evaluate, multi_year_check
 
     st.header("🤖 AI Predictor")
 
@@ -357,6 +357,26 @@ elif page == "🤖 AI Prediction":
                 f"{result['prob_up']:.0%}"
             )
             st.caption(f"Model used: {result['model']}. Educational only, not financial advice.")
+
+
+    st.divider()
+    st.subheader("Multi-year check")
+    extra = st.checkbox("Add interest rate and relative strength inputs")
+
+    if st.button("Run multi-year check"):
+        try:
+            with st.spinner("Testing the last 5 years. This takes a while..."):
+                table = multi_year_check(ticker, horizon, extra)
+        except Exception as exc:
+            st.warning(f"Could not run the check: {exc}")
+        else:
+            st.dataframe(table, hide_index=True, use_container_width=True)
+            wins = int((table["Edge (pts)"] > 0).sum())
+            st.write(
+                f"Beat the baseline in {wins} of {len(table)} years. "
+                f"Average edge: {table['Edge (pts)'].mean():+.1f} pts. "
+                f"Average AUC: {table['AUC'].mean():.3f}."
+            )
 
 
 # ==============================
