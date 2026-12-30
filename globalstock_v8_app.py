@@ -317,15 +317,29 @@ elif page == "⚡ Volume Scanner":
     st.caption("Green ≥30% increase · yellow ≥10% increase · orange ≥30% decrease. Other changes normal.")
 
 elif page == "🤖 AI Prediction":
-    st.header("Market Research — model status")
-    st.info("No validated prediction model is connected. Historical price movement is not a forecast.")
-    h = st.session_state.get("global_history")
-    if h is not None and "Close" in h and len(h) >= 2:
-        close = pd.to_numeric(h["Close"], errors="coerce").dropna()
-        if len(close) >= 2 and close.iloc[-2] != 0:
-            st.metric("Last available bar change", f"{(close.iloc[-1] / close.iloc[-2] - 1)*100:.2f}%")
-            st.caption(f"{st.session_state.get('global_history_symbol', '')} · historical observation only")
-    st.write("A forecast requires a trained model and out-of-sample validation before it can be displayed.")
+    from ai_predictor import evaluate
+    from global_market_data import get_global_history
+    st.header("Experimental AI Predictor")
+    st.caption("Daily research experiment only; not a trading signal. No guaranteed accuracy.")
+    symbol = st.text_input("Ticker to evaluate", value=st.session_state.get("global_history_symbol", "AAPL")).strip().upper()
+    if st.button("Train and evaluate"):
+        try:
+            with st.spinner("Loading daily history and evaluating model..."):
+                history = get_global_history(symbol, "5y")
+                # Exclude the newest bar because it may still be forming.
+                result = evaluate(history.iloc[:-1].copy())
+            st.write("Ticker:", symbol)
+            st.caption("Last included daily bar: " + result["last_date"] + ". Newest bar excluded; check date for staleness.")
+            st.metric("Held-out accuracy", f'{result["accuracy"]:.1%}')
+            st.metric("Baseline accuracy", f'{result["baseline"]:.1%}')
+            st.caption(f'{result["test_n"]} held-out observations; baseline always predicts the training majority class.')
+            if result["accuracy"] <= result["baseline"]:
+                st.warning("Model did not beat the baseline on this test. Forecast withheld.")
+            else:
+                st.write("Experimental direction for the session after the last included bar:", result["direction"])
+                st.caption("One historical split is not proof of predictive skill. This may be stale and is not a recommendation.")
+        except Exception as e:
+            st.warning("Evaluation unavailable: " + str(e))
 
 elif page == "⭐ Watchlist":
 
@@ -511,4 +525,4 @@ if page == "🌍 Global Markets":
                     st.session_state.watchlist.append(symbol)
                 st.success("Added to session watchlist.")
         except Exception as exc:
-            st.warning(f"Data unavailable for {symbol}: {exc}")
+            st.warning(f"Data unavailable for {symbol}: {exc
