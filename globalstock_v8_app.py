@@ -321,76 +321,42 @@ elif page == "⚡ Volume Scanner":
 
 elif page == "🤖 AI Prediction":
 
-    from ai_predictor_v4 import evaluate_v4
+    from model import train_and_evaluate
 
-    st.header("🤖 AI Predictor V4")
+    st.header("🤖 AI Predictor")
 
-    history = st.session_state.get("global_history")
+    ticker = st.text_input(
+        "Ticker (Yahoo Finance symbol)",
+        st.session_state.get("global_history_symbol", "AAPL")
+    ).strip().upper()
 
-    if history is None or history.empty:
-        st.warning("Load a symbol in Global Markets first.")
+    horizon = st.selectbox("Trading days ahead", [1, 5, 10, 20], index=1)
 
-    else:
-        result = evaluate_model(history.iloc[:-1])
-
-        if "error" in result:
-            st.warning(result["error"])
-
+    if st.button("Train and check accuracy"):
+        try:
+            with st.spinner("Training on up to 10 years of data..."):
+                result = train_and_evaluate(ticker, horizon)
+        except Exception as exc:
+            st.warning(f"Could not train the model: {exc}")
         else:
-            st.subheader("Model Performance")
+            st.subheader(f"Model Performance: {ticker}")
 
             c1, c2 = st.columns(2)
-
-            c1.metric(
-                "Training accuracy",
-                f'{result["training_accuracy"]:.1%}'
-            )
-
-            c2.metric(
-                "Validation accuracy",
-                f'{result["validation_accuracy"]:.1%}'
-            )
+            c1.metric("Held-out accuracy", f"{result['accuracy']:.1%}")
+            c2.metric("Baseline accuracy", f"{result['baseline_accuracy']:.1%}")
 
             c3, c4 = st.columns(2)
+            c3.metric("Balanced accuracy", f"{result['balanced_accuracy']:.1%}")
+            c4.metric("AUC (0.5 = coin flip)", f"{result['auc']:.3f}")
 
-            c3.metric(
-                "Held-out accuracy",
-                f'{result["test_accuracy"]:.1%}'
-            )
-
-            c4.metric(
-                "Baseline accuracy",
-                f'{result["baseline_accuracy"]:.1%}'
-            )
+            if result["accuracy"] <= result["baseline_accuracy"]:
+                st.warning("The model did not beat the baseline. Do not rely on this prediction.")
 
             st.metric(
-                "Balanced accuracy",
-                f'{result["balanced_accuracy"]:.1%}'
+                f"Estimated chance of a rise ({horizon} trading days from {result['as_of']})",
+                f"{result['prob_up']:.0%}"
             )
-
-            gap = (
-                result["training_accuracy"]
-                - result["validation_accuracy"]
-            )
-
-            st.metric(
-                "Training-validation gap",
-                f"{gap:.1%}"
-            )
-
-            if gap > 0.10:
-                st.warning("Possible overfitting")
-            else:
-                st.info("Compare performance against baseline.")
-
-            st.write(
-                "Validation fold scores:",
-                result["fold_scores"]
-            )
-
-            st.caption(
-                "Educational model evaluation only."
-            )
+            st.caption(f"Model used: {result['model']}. Educational only, not financial advice.")
 
 
 # ==============================
