@@ -321,9 +321,9 @@ elif page == "⚡ Volume Scanner":
 
 elif page == "🤖 AI Prediction":
 
-    from model.py import evaluate_model
+    from ai_predictor_v4 import evaluate_v4
 
-    st.header("🤖 AI Predictor model")
+    st.header("🤖 AI Predictor V4")
 
     history = st.session_state.get("global_history")
 
