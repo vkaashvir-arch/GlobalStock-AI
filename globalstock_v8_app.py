@@ -1,5 +1,4 @@
- 
-import streamlit as st
+ import streamlit as st
 import pandas as pd
 import numpy as np
 import plotly.express as px
@@ -264,71 +263,69 @@ elif page == "📈 Stock Charts":
 # ==============================
 
 
+# PAGE 3 — OPTION CHAIN
 elif page == "⛓️ Option Chain":
-    st.header("⛓️ Option Chain")
-    st.warning("Live option-chain feed not connected.")
-    st.info("CE and PE data will appear when the feed is available.")
+    st.header("Option Chain — research")
+    st.caption("Yahoo Finance coverage is limited; data may be delayed. Not an NSE live feed.")
+    import yfinance as yf
+    symbol = st.text_input("Underlying ticker", "AAPL").strip().upper()
+    if st.button("Load expirations"):
+        try:
+            dates = list(yf.Ticker(symbol).options)
+            st.session_state["option_dates"] = (symbol, dates)
+        except Exception:
+            st.warning("Could not load expirations.")
+    saved = st.session_state.get("option_dates")
+    if saved and saved[0] == symbol and saved[1]:
+        expiry = st.selectbox("Expiration", saved[1])
+        if st.button("Load option chain"):
+            try:
+                chain_data = yf.Ticker(symbol).option_chain(expiry)
+                st.session_state["option_snapshot"] = (symbol, expiry, chain_data.calls, chain_data.puts)
+            except Exception:
+                st.warning("Option chain unavailable.")
+    snap = st.session_state.get("option_snapshot")
+    if snap and snap[0] == symbol and saved and saved[0] == symbol and snap[1] in saved[1]:
+        st.caption(f"Snapshot: {snap[0]} · {snap[1]}")
+        for label, frame in [("Calls", snap[2]), ("Puts", snap[3])]:
+            st.subheader(label)
+            cols = [c for c in ["strike", "lastPrice", "volume", "openInterest", "impliedVolatility", "lastTradeDate"] if c in frame]
+            st.dataframe(frame[cols], hide_index=True, use_container_width=True)
+    elif saved and saved[0] == symbol and not saved[1]:
+        st.info("No expirations available for this ticker.")
 
-# PAGE 4 — VOLUME SCANNER
 elif page == "⚡ Volume Scanner":
-    st.header("⚡ Volume Momentum")
-    st.warning("Waiting for genuine option-chain volume data.")
-    st.write("🟢 Rapid increase")
-    st.write("🟡 Moderate increase")
-    st.write("🟠 Rapid decrease")
-# ==============================
-# PAGE 5 — AI PREDICTION
-# ==============================
+    st.header("Volume Scanner")
+    st.caption("Compares the last two available daily bars, not live intraday acceleration.")
+    raw = st.text_input("Tickers separated by commas", "AAPL, MSFT, NVDA, GC=F")
+    if st.button("Scan volume"):
+        from global_market_data import get_global_history
+        rows = []
+        for symbol in list(dict.fromkeys(s.strip().upper() for s in raw.split(",") if s.strip()))[:12]:
+            try:
+                h = get_global_history(symbol, "5d")
+                v = pd.to_numeric(h["Volume"], errors="coerce").dropna()
+                if len(v) < 2 or v.iloc[-2] <= 0:
+                    raise ValueError("Insufficient volume")
+                change = (v.iloc[-1] / v.iloc[-2] - 1) * 100
+                rows.append({"Symbol": symbol, "Volume": v.iloc[-1], "Change %": round(change, 2), "Signal": volume_signal(change), "Bar date": str(h.iloc[-1, 0])})
+            except Exception:
+                rows.append({"Symbol": symbol, "Signal": "Unavailable"})
+        st.session_state["volume_scan"] = pd.DataFrame(rows)
+    if "volume_scan" in st.session_state:
+        st.dataframe(st.session_state["volume_scan"], hide_index=True, use_container_width=True)
+    st.caption("Green ≥30% increase · yellow ≥10% increase · orange ≥30% decrease. Other changes normal.")
 
 elif page == "🤖 AI Prediction":
-
-    st.header("AI Market Direction")
-
-    st.info(
-        "Research model connection pending. "
-        "No genuine forecast is available yet."
-    )
-
-    predictions = pd.DataFrame({
-        "Market": [
-            "NIFTY 50",
-            "BANK NIFTY",
-            "SENSEX"
-        ],
-
-        "Predicted Direction": [
-            "Unavailable",
-            "Unavailable",
-            "Unavailable"
-        ],
-
-        "Model Confidence": [
-            "—", "—", "—"
-        ],
-
-        "Model Status": [
-            "Not connected",
-            "Not connected",
-            "Not connected"
-        ]
-    })
-
-    st.dataframe(
-        predictions,
-        use_container_width=True,
-        hide_index=True
-    )
-
-    st.subheader("Prediction categories")
-
-    st.write("🟢 Rise")
-    st.write("🔴 Fall")
-    st.write("⚪ Uncertain")
-
-
-# ==============================
-# PAGE 6 — WATCHLIST
-# ==============================
+    st.header("Market Research — model status")
+    st.info("No validated prediction model is connected. Historical price movement is not a forecast.")
+    h = st.session_state.get("global_history")
+    if h is not None and "Close" in h and len(h) >= 2:
+        close = pd.to_numeric(h["Close"], errors="coerce").dropna()
+        if len(close) >= 2 and close.iloc[-2] != 0:
+            st.metric("Last available bar change", f"{(close.iloc[-1] / close.iloc[-2] - 1)*100:.2f}%")
+            st.caption(f"{st.session_state.get('global_history_symbol', '')} · historical observation only")
+    st.write("A forecast requires a trained model and out-of-sample validation before it can be displayed.")
 
 elif page == "⭐ Watchlist":
 
