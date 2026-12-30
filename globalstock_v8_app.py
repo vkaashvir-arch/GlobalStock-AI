@@ -50,7 +50,7 @@ if not st.session_state.get("user_email"):
             )
             register = st.form_submit_button("Create Account")
 
-              if register:
+    if register:
             try:
                 client = get_auth_client()
                 client.auth.sign_up({
