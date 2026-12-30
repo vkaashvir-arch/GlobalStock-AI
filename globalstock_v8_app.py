@@ -57,16 +57,12 @@ if not st.session_state.get("user_email"):
                     "email": new_email,
                     "password": new_password
                 })
-                st.success(
-                    "Check your email for confirmation."
-                )
+                st.success("Check your email for confirmation.")
 
             except Exception as e:
                 st.error("Registration failed.")
-                print("Registration error type:",
-                      type(e).__name__)
-                print("Registration error code:",
-                      getattr(e, "code", "unknown"))
+                print("Registration error type:", type(e).__name__)
+                print("Registration error code:", getattr(e, "code", "unknown"))
 
     st.stop()
 
