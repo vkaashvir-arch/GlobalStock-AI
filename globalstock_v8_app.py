@@ -235,127 +235,55 @@ if page == "🏠 Home":
         use_container_width=True
     )
 
-
 # ==============================
 # PAGE 2 — STOCK CHARTS
 # ==============================
-
 elif page == "📈 Stock Charts":
+    st.header("Stock Charts")
 
-    st.header("Interactive Charts")
+    quotes = st.session_state.get("nse_quotes", [])
+    df = pd.DataFrame(quotes)
 
-    symbol = st.selectbox(
-        "Select stock",
-        st.session_state.watchlist
-    )
+    if df.empty or "Price" not in df.columns:
+        st.info("Open NSE Market Feed and refresh quotes first.")
+        st.stop()
 
-    st.caption(
-        f"Showing synthetic example chart for {symbol}"
-    )
+    df["Price"] = pd.to_numeric(df["Price"], errors="coerce")
+    df = df.dropna(subset=["Price"])
 
-    fig = px.line(
-        market,
-        x="Time",
-        y="Price",
-        title=f"{symbol} — Demo Price"
-    )
+    if df.empty:
+        st.warning("No valid NSE prices received.")
+        st.stop()
 
     st.plotly_chart(
-        fig,
+        px.bar(
+            df,
+            x="Symbol",
+            y="Price",
+            title="Latest received stock prices"
+        ),
         use_container_width=True
     )
 
-    fig = px.bar(
-        market,
-        x="Time",
-        y="Volume",
-        title="Volume Chart"
-    )
-
-    st.plotly_chart(
-        fig,
-        use_container_width=True
-    )
-
-
+    st.dataframe(df, hide_index=True)
+    st.caption("Quote snapshot only — not historical prices.")
 # ==============================
 # PAGE 3 — OPTION CHAIN
 # ==============================
 
+
 elif page == "⛓️ Option Chain":
+    st.header("⛓️ Option Chain")
+    st.warning("Live option-chain feed not connected.")
+    st.info("CE and PE data will appear when the feed is available.")
 
-    st.header("Option Chain")
-
-    st.caption(
-        "Synthetic CE and PE volume data"
-    )
-
-    styled = chain.style.map(
-        highlight_volume,
-        subset=[
-            "CE Volume Change %",
-            "PE Volume Change %"
-        ]
-    )
-
-    st.dataframe(
-        styled,
-        use_container_width=True,
-        hide_index=True
-    )
-
-    st.info(
-        "Green: rapid increase | "
-        "Yellow: moderate increase | "
-        "Orange: rapid decrease"
-    )
-
-
-# ==============================
 # PAGE 4 — VOLUME SCANNER
-# ==============================
-
 elif page == "⚡ Volume Scanner":
-
-    st.header("Volume Acceleration Scanner")
-
-    scan = chain.copy()
-
-    scan["CE Signal"] = scan[
-        "CE Volume Change %"
-    ].apply(volume_signal)
-
-    scan["PE Signal"] = scan[
-        "PE Volume Change %"
-    ].apply(volume_signal)
-
-    st.dataframe(
-        scan.style.map(
-            highlight_volume,
-            subset=[
-                "CE Volume Change %",
-                "PE Volume Change %"
-            ]
-        ),
-        use_container_width=True,
-        hide_index=True
-    )
-
-    st.subheader("Rapid Volume Changes")
-
-    changes = scan[
-        (scan["CE Volume Change %"].abs() >= 30)
-        |
-        (scan["PE Volume Change %"].abs() >= 30)
-    ]
-
-    st.dataframe(
-        changes,
-        use_container_width=True,
-        hide_index=True
-    )
-
-
+    st.header("⚡ Volume Momentum")
+    st.warning("Waiting for genuine option-chain volume data.")
+    st.write("🟢 Rapid increase")
+    st.write("🟡 Moderate increase")
+    st.write("🟠 Rapid decrease")
 # ==============================
 # PAGE 5 — AI PREDICTION
 # ==============================
@@ -536,43 +464,44 @@ st.sidebar.caption(
 # NSE MARKET FEED
 # ==============================
 
+# ==============================
+# NSE MARKET FEED
+# ==============================
+
+from nse_market_data import get_quotes
+
 if page == "📡 NSE Market Feed":
 
     st.header("📡 NSE Market Feed")
 
-    st.info(
-        "Read-only market quotes. "
-        "Check source timestamps for freshness."
-    )
-
     symbols = st.multiselect(
         "Select stocks",
-        ["RELIANCE", "TCS", "INFY",
-         "HDFCBANK", "ICICIBANK", "SBIN", "ITC"],
+        ["RELIANCE", "TCS", "INFY", "HDFCBANK",
+         "ICICIBANK", "SBIN", "ITC"],
         default=["RELIANCE", "TCS", "INFY"]
     )
 
     if st.button("Refresh NSE Quotes"):
 
-        try:
-            from nse_market_data import get_quotes
+        if not symbols:
+            st.warning("Select at least one stock.")
 
-            with st.spinner("Requesting market data..."):
-                quotes = get_quotes(symbols)
-
-            st.session_state["nse_quotes"] = quotes
-
-        except Exception as e:
-            st.error(f"Connection failed: {e}")
+        else:
+            with st.spinner("Connecting to NSE..."):
+                try:
+                    quotes = get_quotes(symbols)
+                    st.session_state["nse_quotes"] = quotes
+                except Exception:
+                    st.error("NSE connection failed.")
 
     if "nse_quotes" in st.session_state:
 
+        df = pd.DataFrame(st.session_state["nse_quotes"])
+
         st.dataframe(
-            pd.DataFrame(st.session_state["nse_quotes"]),
-            use_container_width=True
+            df,
+            use_container_width=True,
+            hide_index=True
         )
 
-    st.caption(
-        "Public redistribution requires appropriate "
-        "market-data permission."
-    )
+        st.caption("Source: NSE MCP — check quote timestamps.")
