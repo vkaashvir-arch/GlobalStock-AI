@@ -321,7 +321,8 @@ elif page == "⚡ Volume Scanner":
 
 elif page == "🤖 AI Prediction":
 
-    from model import train_and_evaluate, multi_year_check
+    from model import train_and_evaluate, 
+multi_year_check
 
     st.header("🤖 AI Predictor")
 
