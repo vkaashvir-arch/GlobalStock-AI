@@ -317,29 +317,37 @@ elif page == "⚡ Volume Scanner":
     st.caption("Green ≥30% increase · yellow ≥10% increase · orange ≥30% decrease. Other changes normal.")
 
 elif page == "🤖 AI Prediction":
-    from ai_predictor import evaluate
+    from ai_predictor_v2 import evaluate
     from global_market_data import get_global_history
-    st.header("Experimental AI Predictor")
-    st.caption("Daily research experiment only; not a trading signal. No guaranteed accuracy.")
-    symbol = st.text_input("Ticker to evaluate", value=st.session_state.get("global_history_symbol", "AAPL")).strip().upper()
-    if st.button("Train and evaluate"):
+
+    st.header("🤖 AI Predictor V2")
+    st.caption("Experimental research model — not a trading signal.")
+
+    symbol = st.text_input("Ticker", "AAPL").strip().upper()
+
+    if st.button("Train and evaluate V2"):
         try:
-            with st.spinner("Loading daily history and evaluating model..."):
+            with st.spinner("Running model validation..."):
                 history = get_global_history(symbol, "5y")
-                # Exclude the newest bar because it may still be forming.
                 result = evaluate(history.iloc[:-1].copy())
-            st.write("Ticker:", symbol)
-            st.caption("Last included daily bar: " + result["last_date"] + ". Newest bar excluded; check date for staleness.")
-            st.metric("Held-out accuracy", f'{result["accuracy"]:.1%}')
-            st.metric("Baseline accuracy", f'{result["baseline"]:.1%}')
-            st.caption(f'{result["test_n"]} held-out observations; baseline always predicts the training majority class.')
-            if result["accuracy"] <= result["baseline"]:
-                st.warning("Model did not beat the baseline on this test. Forecast withheld.")
-            else:
-                st.write("Experimental direction for the session after the last included bar:", result["direction"])
-                st.caption("One historical split is not proof of predictive skill. This may be stale and is not a recommendation.")
+
+            st.metric("Held-out accuracy",
+                      f'{result["accuracy"]:.1%}')
+
+            st.metric("Baseline accuracy",
+                      f'{result["baseline"]:.1%}')
+
+            st.write("Best model:", result["model"])
+            st.write("Test observations:", result["test_n"])
+
+            st.subheader("Model comparison")
+            for name, score in result["cv_scores"].items():
+                st.write(f"{name}: {score:.2%}")
+
+            st.info("Historical results do not guarantee future accuracy.")
+
         except Exception as e:
-            st.warning("Evaluation unavailable: " + str(e))
+            st.error(f"Evaluation failed: {e}")
 
 elif page == "⭐ Watchlist":
 
