@@ -6,3 +6,4 @@ yfinance
 joblib
 mcp
 plotly
+supabase
