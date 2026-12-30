@@ -525,4 +525,4 @@ if page == "🌍 Global Markets":
                     st.session_state.watchlist.append(symbol)
                 st.success("Added to session watchlist.")
         except Exception as exc:
-            st.warning(f"Data unavailable for {symbol}: {exc
+            st.warning(f"Data unavailable for {symbol}: {exc}")
