@@ -59,7 +59,7 @@ if not st.session_state.get("user_email"):
                 })
                 st.success("Account created. Check your email for confirmation.")
             except Exception as e:
-    st.error("Registration failed. Please try again.")
+                st.error("Registration failed. Please try again.")
     print("Registration error type:", type(e).__name__)
     print("Registration error code:", getattr(e, "code", "unknown"))
 
