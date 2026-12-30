@@ -9,7 +9,7 @@ st.set_page_config(
     page_title="GlobalStock AI V8",
     page_icon="📊",
     layout="wide",
-    initial_sidebar_state="
+    initial_sidebar_state="expanded"
     )
 from supabase import create_client
 
