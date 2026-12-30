@@ -11,6 +11,33 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
+import hmac
+import streamlit as st
+
+if not st.session_state.get("logged_in", False):
+    st.title("GlobalStock AI V8")
+    st.subheader("Account Login")
+
+    with st.form("login"):
+        username = st.text_input("Username")
+        password = st.text_input("Password", type="password")
+        submitted = st.form_submit_button("Login")
+
+    if submitted:
+        if (
+            hmac.compare_digest(username, st.secrets["APP_USERNAME"])
+            and hmac.compare_digest(password, st.secrets["APP_PASSWORD"])
+        ):
+            st.session_state.logged_in = True
+            st.rerun()
+        else:
+            st.error("Incorrect username or password.")
+
+    st.stop()
+
+if st.sidebar.button("Log out"):
+    st.session_state.logged_in = False
+    st.rerun()
 
 # ==============================
 # APP INITIALIZATION
