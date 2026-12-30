@@ -314,48 +314,51 @@ elif page == "⚡ Volume Scanner":
         st.session_state["volume_scan"] = pd.DataFrame(rows)
     if "volume_scan" in st.session_state:
         st.dataframe(st.session_state["volume_scan"], hide_index=True, use_container_width=True)
-    st.caption("Green ≥30% increase · yellow ≥10% increase · orange ≥30% decrease. Other changes normal.")
-
+    st.caption("Green ≥30% increase · yellow ≥10% increase · orange ≥30% decrease. Other changes")
 elif page == "🤖 AI Prediction":
-    from ai_predictor_v2 import evaluate
+    from ai_predictor_v3 import evaluate
     from global_market_data import get_global_history
 
-    st.header("🤖 AI Predictor V2")
-    st.caption("Experimental research model — not a trading signal.")
+    st.header("🤖 AI Predictor V3")
+    st.caption("Experimental model diagnostics")
 
     symbol = st.text_input("Ticker", "AAPL").strip().upper()
 
-    if st.button("Train and evaluate V2"):
+    if st.button("Run V3 diagnostics"):
         try:
-            with st.spinner("Running model validation..."):
+            with st.spinner("Evaluating models..."):
                 history = get_global_history(symbol, "5y")
-                result = evaluate(history.iloc[:-1].copy())
+                r = evaluate(history.iloc[:-1].copy())
 
-            st.metric(
-                "Held-out accuracy",
-                f'{result["accuracy"]:.1%}'
-            )
+            st.write("Best model:", r["model"])
 
-            st.metric(
-                "Baseline accuracy",
-                f'{result["baseline"]:.1%}'
-            )
+            st.metric("Training accuracy",
+                      f'{r["training"]:.1%}')
 
-            st.write("Best model:", result["model"])
-            st.write("Test observations:", result["test_n"])
+            st.metric("Validation accuracy",
+                      f'{r["validation"]:.1%}')
+
+            st.metric("Held-out accuracy",
+                      f'{r["accuracy"]:.1%}')
+
+            st.metric("Baseline accuracy",
+                      f'{r["baseline"]:.1%}')
+
+            st.metric("Balanced accuracy",
+                      f'{r["balanced_accuracy"]:.1%}')
+
+            st.metric("Training-validation gap",
+                      f'{r["gap"]:.1%}')
+
+            st.write("Diagnosis:", r["diagnosis"])
 
             st.subheader("Model comparison")
+            st.json(r["details"])
 
-            for name, score in result["cv_scores"].items():
-                st.write(f"{name}: {score:.2%}")
-
-            st.info(
-                "Historical results do not guarantee future accuracy."
-            )
+            st.caption("Research only. Not a trading signal.")
 
         except Exception as e:
-            st.error(f"Evaluation failed: {e}")
-
+            st.error(f"Diagnostic error: {e}")
 elif page == "⭐ Watchlist":
 
     st.header("Research Watchlist")
