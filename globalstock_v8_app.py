@@ -9,8 +9,8 @@ st.set_page_config(
     page_title="GlobalStock AI V8",
     page_icon="📊",
     layout="wide",
-    initial_sidebar_state="expanded"
-)
+    initial_sidebar_state="
+    )
 from supabase import create_client
 
 def get_auth_client():
@@ -68,17 +68,6 @@ st.sidebar.write("Logged in:", st.session_state.user_email)
 if st.sidebar.button("Log out"):
     st.session_state.clear()
     st.rerun()
-    st.session_state:
-    st.session_state.watchlist = [
-        "RELIANCE", "TCS", "INFY", "HDFCBANK"
-    ]
-
-if "profile" not in st.session_state:
-    st.session_state.profile = "Research User"
-
-if "refresh" not in st.session_state:
-    st.session_state.refresh = 15
-
 # ==============================
 # DEMONSTRATION DATA
 # ==============================
