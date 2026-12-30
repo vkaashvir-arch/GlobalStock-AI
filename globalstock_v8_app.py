@@ -315,47 +315,94 @@ elif page == "⚡ Volume Scanner":
     if "volume_scan" in st.session_state:
         st.dataframe(st.session_state["volume_scan"], hide_index=True, use_container_width=True)
     st.caption("Green ≥30% increase · yellow ≥10% increase · orange ≥30% decrease. Other changes")
+# ==============================
+# PAGE 5 — AI PREDICTION
+# ==============================
+
 elif page == "🤖 AI Prediction":
+
     from ai_predictor_v4 import evaluate_v4
 
-     result = evaluate_v4(history)
+    st.header("🤖 AI Predictor V4")
 
-      if "error" in result:
-       st.warning(result["error"])
-     else:
-      st.subheader("AI Predictor V4")
+    history = st.session_state.get("global_history")
 
-         c1, c2 = st.columns(2)
+    if history is None or history.empty:
+        st.warning("Load a symbol in Global Markets first.")
 
-          c1.metric("Training accuracy",
-              f'{result["training_accuracy"]:.1%}')
-
-         c2.metric("Validation accuracy",
-              f'{result["validation_accuracy"]:.1%}')
-
-        c3, c4 = st.columns(2)
-
-        c3.metric("Held-out accuracy",
-              f'{result["test_accuracy"]:.1%}')
-
-        c4.metric("Baseline accuracy",
-              f'{result["baseline_accuracy"]:.1%}')
-
-         st.metric("Balanced accuracy",
-              f'{result["balanced_accuracy"]:.1%}')
-
-        gap = result["training_accuracy"] - result["validation_accuracy"]
-
-        st.metric("Training-validation gap", f"{gap:.1%}")
-
-       if gap > 0.10:
-        st.warning("Possible overfitting")
     else:
-        st.info("Check performance against baseline")
+        result = evaluate_v4(history.iloc[:-1])
 
-    st.write("Validation fold scores:", result["fold_scores"])
+        if "error" in result:
+            st.warning(result["error"])
 
-    st.header("Research Watchlist")
+        else:
+            st.subheader("Model Performance")
+
+            c1, c2 = st.columns(2)
+
+            c1.metric(
+                "Training accuracy",
+                f'{result["training_accuracy"]:.1%}'
+            )
+
+            c2.metric(
+                "Validation accuracy",
+                f'{result["validation_accuracy"]:.1%}'
+            )
+
+            c3, c4 = st.columns(2)
+
+            c3.metric(
+                "Held-out accuracy",
+                f'{result["test_accuracy"]:.1%}'
+            )
+
+            c4.metric(
+                "Baseline accuracy",
+                f'{result["baseline_accuracy"]:.1%}'
+            )
+
+            st.metric(
+                "Balanced accuracy",
+                f'{result["balanced_accuracy"]:.1%}'
+            )
+
+            gap = (
+                result["training_accuracy"]
+                - result["validation_accuracy"]
+            )
+
+            st.metric(
+                "Training-validation gap",
+                f"{gap:.1%}"
+            )
+
+            if gap > 0.10:
+                st.warning("Possible overfitting")
+            else:
+                st.info("Compare performance against baseline.")
+
+            st.write(
+                "Validation fold scores:",
+                result["fold_scores"]
+            )
+
+            st.caption(
+                "Educational model evaluation only."
+            )
+
+
+# ==============================
+# PAGE 6 — WATCHLIST
+# ==============================
+
+elif page == "⭐ Watchlist":
+
+    st.header("⭐ Research Watchlist")
+
+    if "watchlist" not in st.session_state:
+        st.session_state.watchlist = []
 
     symbol = st.text_input(
         "Add stock symbol"
@@ -364,38 +411,33 @@ elif page == "🤖 AI Prediction":
     if st.button("Add to watchlist"):
 
         if symbol and symbol not in st.session_state.watchlist:
-
-            st.session_state.watchlist.append(
-                symbol
-            )
-
+            st.session_state.watchlist.append(symbol)
             st.success("Added to watchlist")
 
-    st.write(st.session_state.watchlist)
+        elif symbol in st.session_state.watchlist:
+            st.info("Already in watchlist")
 
     if st.session_state.watchlist:
-        remove = st.selectbox("Remove stock", st.session_state.watchlist)
+
+        st.subheader("Saved symbols")
+
+        st.dataframe(
+            {"Symbol": st.session_state.watchlist},
+            hide_index=True,
+            use_container_width=True
+        )
+
+        remove = st.selectbox(
+            "Select symbol to remove",
+            st.session_state.watchlist
+        )
+
         if st.button("Remove selected"):
             st.session_state.watchlist.remove(remove)
             st.rerun()
 
-
-# ==============================
-# PAGE 7 — HISTORICAL DATA
-# ==============================
-
-elif page == "📚 Historical Data":
-    st.header("Historical Market Data")
-    history = st.session_state.get("global_history")
-    if history is None or history.empty:
-        st.info("Load a symbol in Global Markets first.")
     else:
-        symbol = st.session_state.get("global_history_symbol", "")
-        st.subheader(symbol)
-        st.dataframe(history, hide_index=True, use_container_width=True)
-        st.download_button("Export history CSV", history.to_csv(index=False), file_name="market_history.csv", mime="text/csv")
-
-
+        st.info("Your watchlist is empty.")
 # ==============================
 # PAGE 8 — ACCOUNT PROFILE
 # ==============================
