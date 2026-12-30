@@ -321,9 +321,9 @@ elif page == "⚡ Volume Scanner":
 
 elif page == "🤖 AI Prediction":
 
-    from ai_predictor_v4 import evaluate_v4
+    from model.py import evaluate_model
 
-    st.header("🤖 AI Predictor V4")
+    st.header("🤖 AI Predictor model")
 
     history = st.session_state.get("global_history")
 
@@ -331,7 +331,7 @@ elif page == "🤖 AI Prediction":
         st.warning("Load a symbol in Global Markets first.")
 
     else:
-        result = evaluate_v4(history.iloc[:-1])
+        result = evaluate_model(history.iloc[:-1])
 
         if "error" in result:
             st.warning(result["error"])
