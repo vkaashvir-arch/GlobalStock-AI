@@ -1,4 +1,3 @@
-
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -65,6 +64,14 @@ if not st.session_state.get("user_email"):
                 print("Registration error code:", getattr(e, "code", "unknown"))
 
     st.stop()
+
+# Initialize per-session research preferences after login.
+if "watchlist" not in st.session_state:
+    st.session_state.watchlist = []
+if "profile" not in st.session_state:
+    st.session_state.profile = ""
+if "refresh" not in st.session_state:
+    st.session_state.refresh = 15
 
 st.sidebar.write("Logged in:", st.session_state.user_email)
 
@@ -361,19 +368,10 @@ elif page == "⭐ Watchlist":
 
     st.write(st.session_state.watchlist)
 
-    remove = st.selectbox(
-        "Remove stock",
-        st.session_state.watchlist
-    )
-
-    if st.button("Remove selected"):
-
-        if len(st.session_state.watchlist) > 1:
-
-            st.session_state.watchlist.remove(
-                remove
-            )
-
+    if st.session_state.watchlist:
+        remove = st.selectbox("Remove stock", st.session_state.watchlist)
+        if st.button("Remove selected"):
+            st.session_state.watchlist.remove(remove)
             st.rerun()
 
 
@@ -471,8 +469,6 @@ st.sidebar.caption(
 # NSE MARKET FEED
 # ==============================
 
-from nse_market_data import get_quotes
-
 if page == "📡 NSE Market Feed":
 
     st.header("📡 NSE Market Feed")
@@ -492,6 +488,7 @@ if page == "📡 NSE Market Feed":
         else:
             with st.spinner("Connecting to NSE..."):
                 try:
+                    from nse_market_data import get_quotes
                     quotes = get_quotes(symbols)
                     st.session_state["nse_quotes"] = quotes
                 except Exception:
@@ -507,4 +504,5 @@ if page == "📡 NSE Market Feed":
             hide_index=True
         )
 
-        st.caption("Source: NSE MCP — check quote timestamps.")
+        st.caption("Quote provider: nse_market_data — check source and timestamps.")
+
