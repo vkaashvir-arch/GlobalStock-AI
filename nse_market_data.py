@@ -20,7 +20,7 @@ async def fetch_quotes(symbols):
                         arguments={"symbol": symbol}
                     )
 
-                    if response.is_Error:
+                    if getattr(response, "is_error", getattr(response, "is_error", False)):
                         raise RuntimeError("NSE returned an error")
 
                     data = None
