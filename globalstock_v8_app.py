@@ -331,20 +331,27 @@ elif page == "🤖 AI Prediction":
                 history = get_global_history(symbol, "5y")
                 result = evaluate(history.iloc[:-1].copy())
 
-            st.metric("Held-out accuracy",
-                      f'{result["accuracy"]:.1%}')
+            st.metric(
+                "Held-out accuracy",
+                f'{result["accuracy"]:.1%}'
+            )
 
-            st.metric("Baseline accuracy",
-                      f'{result["baseline"]:.1%}')
+            st.metric(
+                "Baseline accuracy",
+                f'{result["baseline"]:.1%}'
+            )
 
             st.write("Best model:", result["model"])
             st.write("Test observations:", result["test_n"])
 
             st.subheader("Model comparison")
+
             for name, score in result["cv_scores"].items():
                 st.write(f"{name}: {score:.2%}")
 
-            st.info("Historical results do not guarantee future accuracy.")
+            st.info(
+                "Historical results do not guarantee future accuracy."
+            )
 
         except Exception as e:
             st.error(f"Evaluation failed: {e}")
