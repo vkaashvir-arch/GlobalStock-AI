@@ -11,44 +11,64 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
-import hmac
-import streamlit as st
+from supabase import create_client
 
-if not st.session_state.get("logged_in", False):
+def get_auth_client():
+    return create_client(
+        st.secrets["SUPABASE_URL"],
+        st.secrets["SUPABASE_KEY"]
+    )
+
+if not st.session_state.get("user_email"):
     st.title("GlobalStock AI V8")
-    st.subheader("Account Login")
+    login, signup = st.tabs(["Login", "Create Account"])
 
-    with st.form("login"):
-        username = st.text_input("Username")
-        password = st.text_input("Password", type="password")
-        submitted = st.form_submit_button("Login")
+    with login:
+        with st.form("user_login"):
+            email = st.text_input("Email")
+            password = st.text_input("Password", type="password")
+            submit = st.form_submit_button("Login")
 
-    if submitted:
-        if (
-            hmac.compare_digest(username, st.secrets["APP_USERNAME"])
-            and hmac.compare_digest(password, st.secrets["APP_PASSWORD"])
-        ):
-            st.session_state.logged_in = True
-            st.rerun()
-        else:
-            st.error("Incorrect username or password.")
+        if submit:
+            try:
+                client = get_auth_client()
+                result = client.auth.sign_in_with_password({
+                    "email": email,
+                    "password": password
+                })
+                if result.user and result.session:
+                    st.session_state.user_email = result.user.email
+                    st.rerun()
+            except Exception:
+                st.error("Login failed. Check your credentials.")
+
+    with signup:
+        with st.form("user_signup"):
+            new_email = st.text_input("Registration email")
+            new_password = st.text_input(
+                "Create password", type="password"
+            )
+            register = st.form_submit_button("Create Account")
+
+        if register:
+            try:
+                client = get_auth_client()
+                client.auth.sign_up({
+                    "email": new_email,
+                    "password": new_password
+                })
+                st.success("Account created. Check your email for confirmation.")
+            except Exception:
+                st.error("Registration failed. Please try again.")
 
     st.stop()
 
+st.sidebar.write("Logged in:", st.session_state.user_email)
+
 if st.sidebar.button("Log out"):
-    st.session_state.logged_in = False
+    st.session_state.clear()
     st.rerun()
-
-# ==============================
-# APP INITIALIZATION
-# ==============================
-
-st.title("📊 GlobalStock AI V8")
-st.caption("Educational Market Research Platform")
-
-st.warning("DEMO MODE — Synthetic market data. Not live NSE data.")
-
-if "watchlist" not in st.session_state:
+    st.session_state:
     st.session_state.watchlist = [
         "RELIANCE", "TCS", "INFY", "HDFCBANK"
     ]
