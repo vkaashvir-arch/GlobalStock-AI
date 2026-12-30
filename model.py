@@ -22,7 +22,7 @@ def load(ticker, period="10y"):
     return df[df.index < pd.Timestamp(date.today())]
 
 
-def build_features(ticker, horizon):
+def build_features(ticker, horizon, extra=False):
     df = load(ticker)
     close, ret = df["Close"], df["Close"].pct_change()
     X = pd.DataFrame(index=df.index)
@@ -51,6 +51,13 @@ def build_features(ticker, horizon):
         "vix_chg_5": vix.pct_change(5),
     }).shift(1)
     X = X.join(market.reindex(X.index, method="ffill"))
+    if extra:
+        # Interest rates and strength relative to the US market, lagged one day
+        rates = load("^TNX")["Close"].reindex(X.index, method="ffill")
+        X["rate_chg_20"] = rates.diff(20).shift(1)
+        market_20 = spx.pct_change(20).reindex(X.index, method="ffill")
+        X["rel_strength_20"] = (close.pct_change(20) - market_20).shift(1)
+
     X = X.replace([np.inf, -np.inf], np.nan).iloc[200:]
 
     future = close.shift(-horizon) / close - 1
@@ -112,6 +119,46 @@ def train_and_evaluate(ticker="^GSPC", horizon=5, test_days=252):
     metrics["prob_up"] = float(final.predict_proba(X.iloc[[-1]])[0, 1])
     metrics["as_of"] = X.index[-1].date()
     return metrics
+
+
+def multi_year_check(ticker, horizon=5, extra=False, years=5):
+    """Train only on the past, then test on each of the last `years` years in turn."""
+    X, y = build_features(ticker, horizon, extra)
+    X, y = X[y.notna()], y[y.notna()].astype(int)
+
+    if len(X) < years * 252 + 750:
+        raise ValueError("Not enough history for a multi-year check")
+
+    rows = []
+    for k in range(years, 0, -1):
+        start = len(X) - k * 252
+        test = slice(start, start + 252)
+        X_dev, y_dev = X.iloc[:start - horizon], y.iloc[:start - horizon]
+
+        cv = TimeSeriesSplit(n_splits=4, gap=horizon)
+        scores = {}
+        for name, model in candidates().items():
+            aucs = []
+            for tr, va in cv.split(X_dev):
+                model.fit(X_dev.iloc[tr], y_dev.iloc[tr])
+                prob = model.predict_proba(X_dev.iloc[va])[:, 1]
+                aucs.append(roc_auc_score(y_dev.iloc[va], prob))
+            scores[name] = np.mean(aucs)
+
+        model = candidates()[max(scores, key=scores.get)].fit(X_dev, y_dev)
+        prob = model.predict_proba(X.iloc[test])[:, 1]
+        actual = y.iloc[test]
+        majority = int(y_dev.mean() > 0.5)
+        accuracy = accuracy_score(actual, (prob > 0.5).astype(int))
+        baseline = float((actual == majority).mean())
+        rows.append({
+            "Period": f"{actual.index[0].date()} to {actual.index[-1].date()}",
+            "Accuracy %": round(accuracy * 100, 1),
+            "Baseline %": round(baseline * 100, 1),
+            "Edge (pts)": round((accuracy - baseline) * 100, 1),
+            "AUC": round(roc_auc_score(actual, prob), 3),
+        })
+    return pd.DataFrame(rows)
 
 
 def render():
