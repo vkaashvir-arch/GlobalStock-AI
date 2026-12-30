@@ -316,50 +316,44 @@ elif page == "⚡ Volume Scanner":
         st.dataframe(st.session_state["volume_scan"], hide_index=True, use_container_width=True)
     st.caption("Green ≥30% increase · yellow ≥10% increase · orange ≥30% decrease. Other changes")
 elif page == "🤖 AI Prediction":
-    from ai_predictor_v3 import evaluate
-    from global_market_data import get_global_history
+    from ai_predictor_v4 import evaluate_v4
 
-    st.header("🤖 AI Predictor V3")
-    st.caption("Experimental model diagnostics")
+result = evaluate_v4(history)
 
-    symbol = st.text_input("Ticker", "AAPL").strip().upper()
+if "error" in result:
+    st.warning(result["error"])
+else:
+    st.subheader("AI Predictor V4")
 
-    if st.button("Run V3 diagnostics"):
-        try:
-            with st.spinner("Evaluating models..."):
-                history = get_global_history(symbol, "5y")
-                r = evaluate(history.iloc[:-1].copy())
+    c1, c2 = st.columns(2)
 
-            st.write("Best model:", r["model"])
+    c1.metric("Training accuracy",
+              f'{result["training_accuracy"]:.1%}')
 
-            st.metric("Training accuracy",
-                      f'{r["training"]:.1%}')
+    c2.metric("Validation accuracy",
+              f'{result["validation_accuracy"]:.1%}')
 
-            st.metric("Validation accuracy",
-                      f'{r["validation"]:.1%}')
+    c3, c4 = st.columns(2)
 
-            st.metric("Held-out accuracy",
-                      f'{r["accuracy"]:.1%}')
+    c3.metric("Held-out accuracy",
+              f'{result["test_accuracy"]:.1%}')
 
-            st.metric("Baseline accuracy",
-                      f'{r["baseline"]:.1%}')
+    c4.metric("Baseline accuracy",
+              f'{result["baseline_accuracy"]:.1%}')
 
-            st.metric("Balanced accuracy",
-                      f'{r["balanced_accuracy"]:.1%}')
+    st.metric("Balanced accuracy",
+              f'{result["balanced_accuracy"]:.1%}')
 
-            st.metric("Training-validation gap",
-                      f'{r["gap"]:.1%}')
+    gap = result["training_accuracy"] - result["validation_accuracy"]
 
-            st.write("Diagnosis:", r["diagnosis"])
+    st.metric("Training-validation gap", f"{gap:.1%}")
 
-            st.subheader("Model comparison")
-            st.json(r["details"])
+    if gap > 0.10:
+        st.warning("Possible overfitting")
+    else:
+        st.info("Check performance against baseline")
 
-            st.caption("Research only. Not a trading signal.")
-
-        except Exception as e:
-            st.error(f"Diagnostic error: {e}")
-elif page == "⭐ Watchlist":
+    st.write("Validation fold scores:", result["fold_scores"])
 
     st.header("Research Watchlist")
 
