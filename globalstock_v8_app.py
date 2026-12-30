@@ -1,3 +1,4 @@
+
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -117,6 +118,7 @@ page = st.sidebar.radio(
     "Main Menu",
     [
         "📡 NSE Market Feed",
+        "🌍 Global Markets",
         "🏠 Home",
         "📈 Stock Charts",
         "⛓️ Option Chain",
@@ -506,3 +508,29 @@ if page == "📡 NSE Market Feed":
 
         st.caption("Quote provider: nse_market_data — check source and timestamps.")
 
+
+# GLOBAL MARKETS — read-only research
+if page == "🌍 Global Markets":
+    from global_market_data import MARKET_GROUPS, get_global_history
+    st.header("Global Markets")
+    st.caption("Unofficial Yahoo Finance data; may be delayed or unavailable. Research only.")
+    group = st.selectbox("Market category", list(MARKET_GROUPS))
+    ticker = st.selectbox("Ticker", MARKET_GROUPS[group])
+    custom = st.text_input("Or enter another ticker (optional)").strip().upper()
+    symbol = custom or ticker
+    period = st.selectbox("History period", ["5d", "1mo", "3mo", "6mo", "1y", "5y"], index=1)
+    if st.button("Load market data"):
+        try:
+            with st.spinner("Loading market data..."):
+                history = get_global_history(symbol, period)
+            st.subheader(symbol)
+            st.metric("Latest available close", f"{float(history['Close'].iloc[-1]):,.2f}")
+            date_col = "Date" if "Date" in history.columns else history.columns[0]
+            st.caption(f"Latest bar: {history[date_col].iloc[-1]}")
+            st.plotly_chart(px.line(history, x=date_col, y="Close", title=f"{symbol} — closing price"), use_container_width=True)
+            if "Volume" in history.columns:
+                st.plotly_chart(px.bar(history, x=date_col, y="Volume", title="Volume"), use_container_width=True)
+            st.dataframe(history, hide_index=True, use_container_width=True)
+            st.download_button("Download history CSV", history.to_csv(index=False), file_name="market_history.csv", mime="text/csv")
+        except Exception as exc:
+            st.warning(f"Data unavailable for {symbol}: {exc}")
