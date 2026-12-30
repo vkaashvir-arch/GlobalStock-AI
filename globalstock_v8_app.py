@@ -50,18 +50,23 @@ if not st.session_state.get("user_email"):
             )
             register = st.form_submit_button("Create Account")
 
-        if register:
+              if register:
             try:
                 client = get_auth_client()
                 client.auth.sign_up({
                     "email": new_email,
                     "password": new_password
                 })
-                st.success("Account created. Check your email for confirmation.")
+                st.success(
+                    "Check your email for confirmation."
+                )
+
             except Exception as e:
-                st.error("Registration failed. Please try again.")
-    print("Registration error type:", type(e).__name__)
-    print("Registration error code:", getattr(e, "code", "unknown"))
+                st.error("Registration failed.")
+                print("Registration error type:",
+                      type(e).__name__)
+                print("Registration error code:",
+                      getattr(e, "code", "unknown"))
 
     st.stop()
 
