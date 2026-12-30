@@ -318,37 +318,37 @@ elif page == "⚡ Volume Scanner":
 elif page == "🤖 AI Prediction":
     from ai_predictor_v4 import evaluate_v4
 
-result = evaluate_v4(history)
+     result = evaluate_v4(history)
 
-if "error" in result:
-    st.warning(result["error"])
-else:
-    st.subheader("AI Predictor V4")
+      if "error" in result:
+       st.warning(result["error"])
+     else:
+      st.subheader("AI Predictor V4")
 
-    c1, c2 = st.columns(2)
+         c1, c2 = st.columns(2)
 
-    c1.metric("Training accuracy",
+          c1.metric("Training accuracy",
               f'{result["training_accuracy"]:.1%}')
 
-    c2.metric("Validation accuracy",
+         c2.metric("Validation accuracy",
               f'{result["validation_accuracy"]:.1%}')
 
-    c3, c4 = st.columns(2)
+        c3, c4 = st.columns(2)
 
-    c3.metric("Held-out accuracy",
+        c3.metric("Held-out accuracy",
               f'{result["test_accuracy"]:.1%}')
 
-    c4.metric("Baseline accuracy",
+        c4.metric("Baseline accuracy",
               f'{result["baseline_accuracy"]:.1%}')
 
-    st.metric("Balanced accuracy",
+         st.metric("Balanced accuracy",
               f'{result["balanced_accuracy"]:.1%}')
 
-    gap = result["training_accuracy"] - result["validation_accuracy"]
+        gap = result["training_accuracy"] - result["validation_accuracy"]
 
-    st.metric("Training-validation gap", f"{gap:.1%}")
+        st.metric("Training-validation gap", f"{gap:.1%}")
 
-    if gap > 0.10:
+       if gap > 0.10:
         st.warning("Possible overfitting")
     else:
         st.info("Check performance against baseline")
