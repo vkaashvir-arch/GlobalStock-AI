@@ -1,4 +1,4 @@
-
+ 
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -210,75 +210,55 @@ def option_chain():
 chain = option_chain()
 
 
-# ==============================
-# PAGE 1 — HOME
-# ==============================
+# Shared global research selection (session only).
+if "global_symbol" not in st.session_state:
+    st.session_state.global_symbol = "AAPL"
+if "global_period" not in st.session_state:
+    st.session_state.global_period = "1mo"
 
 if page == "🏠 Home":
-
     st.header("Market Overview")
+    st.write("Selected global research symbol:", st.session_state.global_symbol)
+    st.caption("Open Global Markets to select a symbol. Data may be delayed.")
+    history = st.session_state.get("global_history")
+    if history is not None and not history.empty:
+        st.metric("Latest available close", f"{float(history['Close'].iloc[-1]):,.2f}")
+        st.caption(f"{st.session_state.get('global_history_symbol', '')} · last loaded history, not a live quote")
+    else:
+        st.info("Load a symbol in Global Markets to see its overview here.")
+    quotes = pd.DataFrame(st.session_state.get("nse_quotes", []))
+    if not quotes.empty:
+        st.subheader("Last received NSE quotes")
+        st.dataframe(quotes, hide_index=True)
 
-    a, b, c = st.columns(3)
-
-    a.metric(
-        "Demo Index",
-        f"{market.Price.iloc[-1]:,.2f}"
-    )
-
-    b.metric(
-        "Demo Volume",
-        f"{market.Volume.iloc[-1]:,}"
-    )
-
-    c.metric(
-        "AI Model",
-        "Not connected"
-    )
-
-    fig = px.line(
-        market,
-        x="Time",
-        y="Price",
-        title="Market Price Chart"
-    )
-
-    st.plotly_chart(
-        fig,
-        use_container_width=True
-    )
-
-# ==============================
-# PAGE 2 — STOCK CHARTS
-# ==============================
 elif page == "📈 Stock Charts":
     st.header("Stock Charts")
-
-    quotes = st.session_state.get("nse_quotes", [])
-    df = pd.DataFrame(quotes)
-
-    if df.empty or "Price" not in df.columns:
-        st.info("Open NSE Market Feed and refresh quotes first.")
-        st.stop()
-
-    df["Price"] = pd.to_numeric(df["Price"], errors="coerce")
-    df = df.dropna(subset=["Price"])
-
-    if df.empty:
-        st.warning("No valid NSE prices received.")
-        st.stop()
-
-    st.plotly_chart(
-        px.bar(
-            df,
-            x="Symbol",
-            y="Price",
-            title="Latest received stock prices"
-        ),
-        use_container_width=True
-    )
-
-    st.dataframe(df, hide_index=True)
-    st.caption("Quote snapshot only — not historical prices.")
+    source = st.radio("Chart source", ["Global history", "NSE quote snapshot"])
+    if source == "Global history":
+        history = st.session_state.get("global_history")
+        if history is None or history.empty:
+            st.info("Load a symbol in Global Markets first.")
+        else:
+            symbol = st.session_state.get("global_history_symbol", "")
+            date_col = "Date" if "Date" in history.columns else history.columns[0]
+            st.subheader(symbol)
+            st.plotly_chart(px.line(history, x=date_col, y="Close", title="Closing price"), use_container_width=True)
+            if "Volume" in history.columns:
+                st.plotly_chart(px.bar(history, x=date_col, y="Volume", title="Volume"), use_container_width=True)
+            st.caption("Last loaded history; may be delayed.")
+    else:
+        df = pd.DataFrame(st.session_state.get("nse_quotes", []))
+        if df.empty or "Price" not in df.columns:
+            st.info("Open NSE Market Feed and refresh quotes first.")
+        else:
+            df["Price"] = pd.to_numeric(df["Price"], errors="coerce")
+            df = df.dropna(subset=["Price"])
+            if not df.empty:
+                st.plotly_chart(px.bar(df, x="Symbol", y="Price"), use_container_width=True)
+                st.dataframe(df, hide_index=True)
+            else:
+                st.warning("No valid NSE prices received.")
+            st.caption("Quote snapshot only — not historical prices.")
 # ==============================
 # PAGE 3 — OPTION CHAIN
 # ==============================
@@ -382,20 +362,15 @@ elif page == "⭐ Watchlist":
 # ==============================
 
 elif page == "📚 Historical Data":
-
     st.header("Historical Market Data")
-
-    st.dataframe(
-        market,
-        use_container_width=True
-    )
-
-    st.download_button(
-        "Export demo CSV",
-        market.to_csv(index=False),
-        "market_history.csv",
-        "text/csv"
-    )
+    history = st.session_state.get("global_history")
+    if history is None or history.empty:
+        st.info("Load a symbol in Global Markets first.")
+    else:
+        symbol = st.session_state.get("global_history_symbol", "")
+        st.subheader(symbol)
+        st.dataframe(history, hide_index=True, use_container_width=True)
+        st.download_button("Export history CSV", history.to_csv(index=False), file_name="market_history.csv", mime="text/csv")
 
 
 # ==============================
@@ -523,6 +498,8 @@ if page == "🌍 Global Markets":
         try:
             with st.spinner("Loading market data..."):
                 history = get_global_history(symbol, period)
+            st.session_state["global_history"] = history
+            st.session_state["global_history_symbol"] = symbol
             st.subheader(symbol)
             st.metric("Latest available close", f"{float(history['Close'].iloc[-1]):,.2f}")
             date_col = "Date" if "Date" in history.columns else history.columns[0]
@@ -532,5 +509,9 @@ if page == "🌍 Global Markets":
                 st.plotly_chart(px.bar(history, x=date_col, y="Volume", title="Volume"), use_container_width=True)
             st.dataframe(history, hide_index=True, use_container_width=True)
             st.download_button("Download history CSV", history.to_csv(index=False), file_name="market_history.csv", mime="text/csv")
+            if st.button("Add to research watchlist"):
+                if symbol not in st.session_state.watchlist:
+                    st.session_state.watchlist.append(symbol)
+                st.success("Added to session watchlist.")
         except Exception as exc:
             st.warning(f"Data unavailable for {symbol}: {exc}")
