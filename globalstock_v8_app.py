@@ -323,7 +323,7 @@ elif page == "🤖 AI Prediction":
 
         from model import train_and_evaluate, multi_year_check
 
-    st.header("🤖 AI Predictor")
+        st.header("🤖 AI Predictor")
 
     ticker = st.text_input(
         "Ticker (Yahoo Finance symbol)",
